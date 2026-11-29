@@ -100,14 +100,8 @@ def _max_index(template_fields: list[str], prefix: str) -> int:
 
 # ---------- автозаполнение ----------
 
-def _autofill_confirmed(
-    quote: Mapping[str, Any],
-    request: Mapping[str, Any],
-    search_results: Mapping[str, Any],
-    explicit: Mapping[str, str] | None,
-    template_fields: list[str],
-) -> dict[str, str]:
-    items: list[dict] = list(quote.get("items", []))
+def _autofill_confirmed(quote, request, search_results, explicit, template_fields):
+    items = list(quote.get("items", []))
     work_items = [it for it in items if _is_work(it.get("category"))]
     equip_items = [it for it in items if not _is_work(it.get("category"))]
 
@@ -115,7 +109,6 @@ def _autofill_confirmed(
     client = (request.get("контактное лицо") or "").strip()
 
     values: dict[str, str] = {
-        # контактные/справочные — из запроса
         "наименование/ФИО_заказчика": request.get("наименование") or client or "—",
         "ФИО_представителя_заказчика": client or "—",
         "телефон": (request.get("телефон") or "—").strip(),
@@ -133,8 +126,8 @@ def _autofill_confirmed(
         "ФИО_подписанта": "—",
     }
 
-    # -- позиции (позиция_n, ID_n, кол_n, ед_n, цена_n, сумма_n) --
-    max_pos = _max_index(template_fields, "позиция_")
+    # -- позиции: по фактическому числу items, но не меньше, чем слотов в шаблоне --
+    max_pos = max(_max_index(template_fields, "позиция_"), len(items))
     for i in range(1, max_pos + 1):
         if i <= len(items):
             it = items[i - 1]
@@ -148,10 +141,13 @@ def _autofill_confirmed(
             values[f"цена_{i}"] = "—"
             values[f"сумма_{i}"] = "—"
 
-    # -- работы: ID_раб_n только для работ --
-    max_work = _max_index(template_fields, "услуга_")
-    max_work = max(max_work, _max_index(template_fields, "ID_раб_"),
-                   _max_index(template_fields, "кол_р_"))
+    # -- работы: по фактическому числу work_items --
+    max_work = max(
+        _max_index(template_fields, "услуга_"),
+        _max_index(template_fields, "ID_раб_"),
+        _max_index(template_fields, "кол_р_"),
+        len(work_items),
+    )
     for i in range(1, max_work + 1):
         if i <= len(work_items):
             it = work_items[i - 1]
@@ -165,12 +161,14 @@ def _autofill_confirmed(
             values[f"кол_р_{i}"] = "—"
             values[f"ед_р_{i}"] = "шт."
 
-    # -- оборудование: ID_об_n только для оборудования --
-    max_eq = _max_index(template_fields, "оборудование_")
-    max_eq = max(max_eq,
-                 _max_index(template_fields, "ID_об_"),
-                 _max_index(template_fields, "кол_об_"),
-                 _max_index(template_fields, "ед_об_"))
+    # -- оборудование: по фактическому числу equip_items --
+    max_eq = max(
+        _max_index(template_fields, "оборудование_"),
+        _max_index(template_fields, "ID_об_"),
+        _max_index(template_fields, "кол_об_"),
+        _max_index(template_fields, "ед_об_"),
+        len(equip_items),
+    )
     for i in range(1, max_eq + 1):
         if i <= len(equip_items):
             it = equip_items[i - 1]
@@ -184,11 +182,9 @@ def _autofill_confirmed(
             values[f"кол_об_{i}"] = "—"
             values[f"ед_об_{i}"] = "—"
 
-    # -- итоги --
     values["итого_работы"] = _sum_by(items, lambda it: _is_work(it.get("category")))
     values["итого_оборудование"] = _sum_by(items, lambda it: not _is_work(it.get("category")))
 
-    # -- пользовательские значения переопределяют (кроме protected) --
     if explicit:
         for key, val in explicit.items():
             if val is None:

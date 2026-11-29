@@ -225,6 +225,7 @@ confirmed.json
 data-schema.json
 request-schema.json
 search-results.json
+price-update-schema.json
 *.sqlite3
 audit.jsonl
 confirmations.json

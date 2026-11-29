@@ -16,6 +16,48 @@ python -m commercial_offer.cli --help
 
 Пакет использует `python-docx`, `SQLAlchemy` и `openpyxl`. Команды ниже запускаются из корня репозитория.
 
+## Локальная установка плагина
+
+### 1. Требования
+- Python 3.10+
+- Poetry
+
+Установка Poetry:
+- Windows: `(Invoke-WebRequest -Uri https://install.python-poetry.org -UseBasicParsing).Content | py -`
+- macOS/Linux: `curl -sSL https://install.python-poetry.org | python3 -`
+
+### 2. Установка зависимостей
+```bash
+cd путь/к/папке/плагина
+poetry install
+```
+
+### 3. Копирование плагина
+Скопируйте папку плагина в ~/.codex/plugins/.
+
+### 4. Настройка marketplace.json
+Скопируйте файл /.codex-plugin/marketplace.json в ~/.agents/plugins/ или отредактируйте уже существующий.
+
+### 5. Добавление маркетплейса в клиенте
+Плагины → Добавить маркетплейс → путь по умолчанию: C:\Users\<имя-пользователя>
+
+### 6. Установка
+Плагины → Личные → commercial-offer-plugin → Установить
+
+Готово!
+
+
+---
+
+### Примечания
+
+- Если Poetry создаёт `.venv` внутри папки плагина, копируйте папку **целиком**, включая `.venv` — иначе зависимости не найдутся после переноса.
+- Если окружение создано вне проекта (стандартное поведение Poetry), достаточно скопировать только файлы плагина — Poetry найдёт окружение по `pyproject.toml`.
+- Для принудительного создания `.venv` внутри проекта выполните перед `poetry install`:
+  ```bash
+  poetry config virtualenvs.in-project true
+  ```
+
 ## Где что лежит
 
 | Путь | Для чего нужен |
