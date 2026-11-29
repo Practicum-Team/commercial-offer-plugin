@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from sqlalchemy import create_engine
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session, sessionmaker
 
 from .schemas import (
@@ -44,6 +45,16 @@ def _as_date(value: Any) -> Optional[date]:
     return datetime.fromisoformat(str(value)).date()
 
 
+def _upsert(session: Session, model: type[Base], key: str, **values: Any) -> None:
+    """Обновить запись по ключу внутри профиля, сохранив её внутренний id."""
+    statement = insert(model).values(**values)
+    session.execute(statement.on_conflict_do_update(
+        index_elements=["profile_id", key],
+        set_={name: statement.excluded[name]
+              for name in values if name not in ("profile_id", key)},
+    ))
+
+
 def commit_profile(
     profile_name: str,
     db_url: str,
@@ -54,7 +65,7 @@ def commit_profile(
     cases: list[dict],
     profile_payload: Optional[dict] = None,
 ) -> CommitResult:
-    """Идемпотентная запись данных профиля в SQLite (merge по ключам)."""
+    """Идемпотентная запись данных профиля в SQLite по ключам записей."""
     try:
         SessionLocal = make_session_factory(db_url)
     except Exception as exc:
@@ -73,7 +84,7 @@ def commit_profile(
                 obj.payload = json.dumps(profile_payload, ensure_ascii=False)
 
             for p in products:
-                session.merge(Product(
+                _upsert(session, Product, "product_id",
                     profile_id=profile_name,
                     product_id=p["product_id"],
                     name=p["name"],
@@ -82,10 +93,10 @@ def commit_profile(
                     payload=to_payload(p, p.get("_payload_columns", [])),
                     source_file=p.get("_source_file"),
                     source_row=p.get("_source_row"),
-                ))
+                )
 
             for p in prices:
-                session.merge(Price(
+                _upsert(session, Price, "price_id",
                     profile_id=profile_name,
                     price_id=p.get("price_id") or f"{p['product_id']}_{p['_source_row']}",
                     product_id=p["product_id"],
@@ -97,10 +108,10 @@ def commit_profile(
                     payload=to_payload(p, p.get("_payload_columns", [])),
                     source_file=p.get("_source_file"),
                     source_row=p.get("_source_row"),
-                ))
+                )
 
             for r in rules:
-                session.merge(Rule(
+                _upsert(session, Rule, "rule_id",
                     profile_id=profile_name,
                     rule_id=r["rule_id"],
                     applies_to=r["applies_to"],
@@ -109,16 +120,16 @@ def commit_profile(
                     description=r["description"],
                     payload=json.dumps(r, ensure_ascii=False, default=str),
                     source_file=r.get("_source_file"),
-                ))
+                )
 
             for c in cases:
-                session.merge(Case(
+                _upsert(session, Case, "case_id",
                     profile_id=profile_name,
                     case_id=c["case_id"],
                     text=c["text"],
                     is_fictional=int(c.get("is_fictional", 0)),
                     source_file=c.get("_source_file"),
-                ))
+                )
     except Exception as exc:
         return CommitResult(ok=False, errors=[{"reason": str(exc)}])
 
