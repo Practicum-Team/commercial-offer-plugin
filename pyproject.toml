@@ -21,6 +21,16 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# Poetry: где искать пакет при установке проекта в окружение.
+[tool.poetry]
+packages = [{ include = "commercial_offer", from = "src" }]
+
+# Зеркало PyPI (основной источник зависимостей).
+[[tool.poetry.source]]
+name = "tuna"
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+priority = "primary"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
